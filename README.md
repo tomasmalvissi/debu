@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/ventana.png" width="860" alt="Ventana principal de Debu con la lista de proyectos y los botones Iniciar, Reiniciar y Detener">
+  <img src="docs/images/ventana.png" width="860" alt="Ventana principal de Debu con la lista de proyectos, los botones Iniciar, Reiniciar y Detener, y el selector de API apuntando a «API local»">
 </p>
 
 ---
@@ -44,11 +44,15 @@ Debu vive en la barra de menú, detecta **todos** los procesos .NET que escuchan
 | **Lista siempre al día** | Vigila tus carpetas: si cambiás de rama o aparece un proyecto nuevo, la lista se actualiza sola. |
 
 <p align="center">
-  <img src="docs/images/duplicados.png" width="860" alt="Proyecto con dos instancias marcadas como duplicadas, en modo oscuro">
+  <img src="docs/images/duplicados.png" width="860" alt="Proyecto con dos instancias marcadas como duplicadas y el botón para dejar solo la más reciente">
 </p>
 
 <p align="center">
-  <img src="docs/images/menu.png" width="380" alt="Panel de la barra de menú con proyectos y botones redondos para iniciar, reiniciar y detener">
+  <img src="docs/images/secretos.png" width="860" alt="Editor de user-secrets con los valores ocultos salvo la URL de la API, que se muestra con el botón del ojo">
+</p>
+
+<p align="center">
+  <img src="docs/images/menu.png" width="380" alt="Panel de la barra de menú con proyectos, el destino de API activo y botones redondos para abrir en el navegador, iniciar, reiniciar y detener">
 </p>
 
 ## Instalación

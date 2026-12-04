@@ -41,7 +41,7 @@ struct SecretsEditorView: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Secretos de \(project.name)").font(.title3.weight(.semibold))
-                Text(fileURL?.path(percentEncoded: false) ?? "")
+                Text(fileURL.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? "")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)

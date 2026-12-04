@@ -335,7 +335,7 @@ struct ProjectDetailView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(instances.count == 1 ? "Instancia" : "Instancias")
                 .font(.headline)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 10)], spacing: 10) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 430), spacing: 10)], spacing: 10) {
                 ForEach(instances) { process in
                     InstanceCard(
                         process: process,
