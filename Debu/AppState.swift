@@ -38,6 +38,7 @@ final class AppState {
         guard !backgroundWorkStarted else { return }
         backgroundWorkStarted = true
         startWatchingRootFolders()
+        startWatchingSecrets()
         Task {
             await scanProjects()
             await runAutoRefresh()
@@ -120,6 +121,7 @@ final class AppState {
         projects = await ProjectDiscovery.discover(in: rootFolders)
         lastScan = .now
         rematch()
+        reloadSecrets()
     }
 
     // MARK: - Actualización automática de la lista (cambios de rama, proyectos nuevos)
@@ -362,6 +364,7 @@ final class AppState {
             return
         }
         let launch = AppLaunch(project: project, profile: plan.profile, withSecrets: plan.withSecrets, urls: plan.urls)
+        pendingRestartProjectIds.remove(project.id)  // la nueva ejecución ya lee los secretos actuales
 
         do {
             // AppLaunch pertenece al hilo principal: la salida llega en otro hilo y se pasa con `Task { @MainActor in }`
@@ -592,6 +595,19 @@ final class AppState {
             }
         }
     }
+
+    // MARK: - Secretos y destinos (ver AppState+Secrets.swift)
+
+    /// User-secrets aplanados de cada proyecto (clave: ruta del .csproj). Se releen cuando cambia el archivo.
+    var secretsByProject: [String: [String: String]] = [:]
+    /// Error al leer los secretos de un proyecto (por ejemplo, JSON inválido).
+    var secretsErrors: [String: String] = [:]
+    /// Destinos de API configurados por proyecto.
+    var destinationsByProject: [String: [ApiDestination]] = DestinationStore.load()
+    /// Proyectos en ejecución cuyos secretos cambiaron: hay que reiniciarlos para que tomen el cambio.
+    var pendingRestartProjectIds: Set<String> = []
+    @ObservationIgnored var secretsWatcher: FolderWatcher?
+    @ObservationIgnored var pendingSecretsReload: Task<Void, Never>?
 
     // MARK: - Claves de UserDefaults
 

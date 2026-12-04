@@ -168,6 +168,7 @@ private struct MenuProjectRow: View {
             }
             Spacer(minLength: 8)
 
+            OpenInBrowserButton(url: instances.first.flatMap { appState.url(of: $0) })
             if busy {
                 ProgressView().controlSize(.small).frame(width: 106)
             } else {
@@ -186,13 +187,37 @@ private struct MenuProjectRow: View {
             }
         }
         .padding(.vertical, 8)
+        .contextMenu {
+            if !appState.destinations(of: project).isEmpty {
+                let active = appState.activeDestination(for: project)
+                Section("API") {
+                    Toggle("appsettings", isOn: destinationToggle(.appsettings, active: active))
+                    ForEach(appState.destinations(of: project)) { destination in
+                        Toggle(destination.name, isOn: destinationToggle(.destination(destination.id), active: active))
+                    }
+                }
+            }
+        }
+    }
+
+    /// Opción del menú contextual: marcada si es el destino activo; al elegirla se aplica.
+    private func destinationToggle(_ choice: ActiveDestination, active: ActiveDestination) -> Binding<Bool> {
+        Binding(
+            get: { active == choice },
+            set: { if $0 { appState.applyDestination(choice, to: project) } }
+        )
     }
 
     private func subtitle(_ instances: [RunningProcess]) -> String {
+        let state: String
         if !instances.isEmpty {
-            return instances.flatMap(\.ports).map(String.init).joined(separator: " · ")
+            state = instances.flatMap(\.ports).map(String.init).joined(separator: " · ")
+        } else {
+            state = appState.startingLaunches(of: project).isEmpty ? "Detenido" : "Iniciando…"
         }
-        return appState.startingLaunches(of: project).isEmpty ? "Detenido" : "Iniciando…"
+        guard let destination = appState.destinationLabel(for: project) else { return state }
+        let restart = appState.needsRestartForSecrets(project) ? " (reiniciar)" : ""
+        return "\(state) · → \(destination)\(restart)"
     }
 }
 
@@ -214,6 +239,7 @@ private struct MenuLooseRow: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
+            OpenInBrowserButton(url: appState.url(of: process))
             if appState.stoppingPids.contains(process.pid) {
                 ProgressView().controlSize(.small)
             } else {
@@ -223,6 +249,18 @@ private struct MenuLooseRow: View {
             }
         }
         .padding(.vertical, 8)
+    }
+}
+
+/// Abre la instancia en el navegador. Desactivado si no hay URL (el proyecto no está corriendo).
+private struct OpenInBrowserButton: View {
+    let url: URL?
+
+    var body: some View {
+        CircleButton(systemImage: "safari", help: url.map { "Abrir \($0.absoluteString)" } ?? "No está en ejecución") {
+            if let url { NSWorkspace.shared.open(url) }
+        }
+        .disabled(url == nil)
     }
 }
 

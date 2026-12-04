@@ -64,11 +64,18 @@ nonisolated enum ProjectDiscovery {
             name: URL(fileURLWithPath: csprojPath).deletingPathExtension().lastPathComponent,
             directory: directory,
             profiles: hasLaunchSettings ? readProfiles(launchSettingsPath) : [],
-            hasUserSecrets: content.contains("<UserSecretsId>"),
+            userSecretsId: userSecretsId(in: content),
             iconPath: ["favicon.png", "icon-192.png", "favicon.ico"]
                 .map { directory + "/wwwroot/" + $0 }
                 .first { FileManager.default.fileExists(atPath: $0) }
         )
+    }
+
+    /// Extrae el valor de `<UserSecretsId>…</UserSecretsId>`, si está y no está vacío.
+    private static func userSecretsId(in csproj: String) -> String? {
+        guard let match = csproj.firstMatch(of: /<UserSecretsId>\s*([^<]*?)\s*<\/UserSecretsId>/) else { return nil }
+        let id = String(match.1)
+        return id.isEmpty ? nil : id
     }
 
     /// Estructura mínima de `launchSettings.json`. `Decodable` es como deserializar con System.Text.Json.

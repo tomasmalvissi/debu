@@ -8,6 +8,8 @@ struct ProjectDetailView: View {
 
     /// Instancia elegida (clic en su tarjeta): sus logs se muestran abajo.
     @State private var selectedPid: Int32?
+    @State private var showingSecrets = false
+    @State private var showingDestinations = false
 
     var body: some View {
         let instances = appState.instances(of: project)
@@ -20,6 +22,10 @@ struct ProjectDetailView: View {
                 }
                 controlBar
                 startOptions(newest: instances.first)
+                if project.hasUserSecrets {
+                    secretsBar
+                    secretsNotices
+                }
                 if !instances.isEmpty {
                     instanceCards(instances)
                 }
@@ -28,6 +34,12 @@ struct ProjectDetailView: View {
             .padding(20)
         }
         .navigationTitle(project.name)
+        .sheet(isPresented: $showingSecrets) {
+            SecretsEditorView(project: project)
+        }
+        .sheet(isPresented: $showingDestinations) {
+            DestinationsEditorView(project: project)
+        }
         // RF-14: aviso de instancia existente con opción de reemplazo.
         .alert(
             "\(project.name) ya está en ejecución",
@@ -207,6 +219,114 @@ struct ProjectDetailView: View {
             .disabled(url == nil)
         }
         .font(.callout)
+    }
+
+    // MARK: - Secretos y destino de API
+
+    private var secretsBar: some View {
+        let destinations = appState.destinations(of: project)
+        let active = appState.activeDestination(for: project)
+        let selection = Binding<ActiveDestination>(
+            get: { active },
+            set: { appState.applyDestination($0, to: project) }
+        )
+
+        return HStack(spacing: 12) {
+            if destinations.isEmpty {
+                Text("API: sin destinos configurados")
+                    .foregroundStyle(.secondary)
+            } else {
+                Picker("API", selection: selection) {
+                    Text("appsettings").tag(ActiveDestination.appsettings)
+                    ForEach(destinations) { destination in
+                        Text(destination.name).tag(ActiveDestination.destination(destination.id))
+                    }
+                    if active == .custom {
+                        Text("Personalizado").tag(ActiveDestination.custom)
+                    }
+                }
+                .fixedSize()
+                .help(destinationHelp(active))
+            }
+
+            Button {
+                showingDestinations = true
+            } label: {
+                Label(destinations.isEmpty ? "Configurar destinos…" : "Destinos…", systemImage: "arrow.triangle.branch")
+            }
+
+            Spacer()
+
+            Button {
+                showingSecrets = true
+            } label: {
+                Label("Secretos…", systemImage: "key")
+            }
+            .help("Ver y editar los user-secrets del proyecto")
+        }
+        .font(.callout)
+    }
+
+    /// Detalle del destino activo: qué valor tiene cada clave.
+    private func destinationHelp(_ active: ActiveDestination) -> String {
+        let keys = Set(appState.destinations(of: project).flatMap(\.overrides).map { $0.key.lowercased() })
+        let lines = appState.secrets(of: project)
+            .filter { keys.contains($0.key.lowercased()) }
+            .sorted { $0.key < $1.key }
+            .map { "\($0.key) = \(Self.displayValue($0.value))" }
+        return lines.isEmpty ? "Vale lo que dice appsettings.json" : lines.joined(separator: "\n")
+    }
+
+    /// Las URLs se muestran; cualquier otro valor (posible token o clave) se oculta.
+    private static func displayValue(_ value: String) -> String {
+        let lower = value.lowercased()
+        return lower.hasPrefix("http://") || lower.hasPrefix("https://") ? value : "••••••"
+    }
+
+    @ViewBuilder
+    private var secretsNotices: some View {
+        if let error = appState.secretsErrors[project.id] {
+            notice(error, systemImage: "exclamationmark.triangle.fill", color: .red)
+        }
+        if appState.needsRestartForSecrets(project) {
+            notice("Los secretos cambiaron. Reiniciá para aplicar.", systemImage: "arrow.clockwise", color: .orange) {
+                Button("Reiniciar") {
+                    Task { await appState.restartProject(project) }
+                }
+                .disabled(appState.isBusy(project))
+            }
+        }
+        if appState.destinationIgnoredBySecretsToggle(project) {
+            notice("«Con secretos» está apagado: al iniciar desde Debu se usa appsettings, no el destino elegido.",
+                   systemImage: "info.circle", color: .orange)
+        }
+        ForEach(appState.unreachableLocalURLs(of: project), id: \.self) { address in
+            notice("Nada escucha en \(address): el destino elegido apunta ahí. ¿Está levantado el mock o servicio?",
+                   systemImage: "antenna.radiowaves.left.and.right.slash", color: .orange)
+        }
+        ForEach(appState.stoppedLocalDependencies(of: project)) { dependency in
+            notice("\(dependency.name) no está corriendo y este destino apunta a él.", systemImage: "bolt.horizontal.circle", color: .orange) {
+                Button("Iniciar \(dependency.name)") { appState.start(dependency) }
+                    .disabled(appState.isBusy(dependency))
+            }
+        }
+    }
+
+    private func notice(_ text: String, systemImage: String, color: Color) -> some View {
+        notice(text, systemImage: systemImage, color: color) { EmptyView() }
+    }
+
+    private func notice<Action: View>(_ text: String, systemImage: String, color: Color,
+                                      @ViewBuilder action: () -> Action) -> some View {
+        HStack {
+            Label(text, systemImage: systemImage)
+                .foregroundStyle(color)
+            Spacer()
+            action().controlSize(.small)
+        }
+        .font(.callout)
+        .padding(10)
+        .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
     }
 
     // MARK: - Instancias

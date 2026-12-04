@@ -36,9 +36,11 @@ Debu vive en la barra de menú, detecta **todos** los procesos .NET que escuchan
 | **Marca duplicados** | Agrupa las instancias por proyecto y marca en rojo cuando hay más de una. Con un clic dejás solo la más reciente. |
 | **Iniciar, reiniciar, detener** | Tres botones grandes por proyecto. Detener baja todo el árbol de procesos, incluido `dotnet watch`. Reiniciar vuelve a levantar el proyecto en el mismo puerto. |
 | **Perfiles y secretos** | Elegí el perfil de `launchSettings.json` (HTTP, HTTPS u otro) e iniciá con o sin user-secrets. |
+| **Editor de secretos** | Ves y editás los user-secrets de cada proyecto en una tabla, con los valores ocultos hasta que los mostrás. |
+| **Destinos de API** | Definí destinos como «API local» y «API dev» y cambiá a cuál apunta un proyecto con un selector. El cambio se guarda en sus user-secrets, así que vale también al correrlo desde VS Code, Rider o Aspire. |
 | **Una instancia por proyecto** | Si el proyecto ya corre, Debu avisa y ofrece reemplazarlo en lugar de abrir otra. |
 | **Logs** | Ves la salida de consola de lo que iniciaste desde Debu, con aviso si falta el certificado HTTPS de desarrollo. |
-| **Barra de menú** | Contador de instancias (en rojo si hay duplicados) y tus proyectos favoritos con sus tres botones, siempre a mano. |
+| **Barra de menú** | Contador de instancias (en rojo si hay duplicados) y tus proyectos favoritos con botones para abrir en el navegador, iniciar, reiniciar y detener. Con clic derecho cambiás el destino de API. |
 | **Lista siempre al día** | Vigila tus carpetas: si cambiás de rama o aparece un proyecto nuevo, la lista se actualiza sola. |
 
 <p align="center">
@@ -96,6 +98,10 @@ Para actualizar después de un `git pull`, volvé a correr `./scripts/install.sh
 - **Detección:** cada 3 segundos con la ventana o el menú abiertos (10 en segundo plano), Debu lee los puertos en escucha con `lsof` y los datos de cada proceso con `ps`. Asocia cada proceso con su proyecto por el directorio de trabajo y las rutas de su línea de comandos.
 - **Detener:** sube por el árbol de procesos hasta `dotnet run` o `dotnet watch` y detiene primero los lanzadores, porque si solo muere la app, `dotnet watch` la vuelve a levantar. A la app le envía `SIGTERM` para que ASP.NET Core cierre en orden, y `SIGKILL` si no termina.
 - **Iniciar:** ejecuta `dotnet run --project … --launch-profile …`. El modo sin secretos apunta `APPDATA` a una carpeta vacía: .NET busca los user-secrets ahí y no los encuentra, y el entorno sigue en `Development`.
+- **Secretos:** lee y escribe `~/.microsoft/usersecrets/<UserSecretsId>/secrets.json`. Muestra las claves aplanadas con `:`, como las ve .NET (`ApiSettings:BaseUrl`), y acepta el archivo con claves planas o anidadas. Antes de escribir guarda una copia en `secrets.json.bak`. Vigila la carpeta, así que también ves los cambios hechos a mano o con `dotnet user-secrets`.
+- **Destinos:** se guardan en `~/Library/Application Support/Debu/destinos.json`, fuera del repositorio. Elegir un destino escribe sus claves en los user-secrets; elegir «appsettings» las borra y vuelve a valer `appsettings.json`. Un valor puede ser texto fijo o «proyecto local»: la URL de la instancia que está corriendo o, si no corre, la de su perfil. El destino activo se calcula siempre leyendo `secrets.json`. Si el proyecto corre, Debu avisa que hay que reiniciarlo para aplicar el cambio.
+- **Mocks y otros entornos:** agregá un destino con la URL fija (por ejemplo `http://localhost:4010/` para un mock). Si apunta a esta máquina y no hay nada escuchando en ese puerto, Debu lo avisa.
+- **Privacidad:** los secretos nunca salen de tu Mac ni van al repositorio. `secrets.json`, su copia `.bak` y `destinos.json` quedan con permisos `0600` (solo tu usuario). En el editor los valores están ocultos hasta que tocás el ojo; al copiar uno, se marca para que los gestores de portapapeles no lo guarden y se borra a los 60 segundos. Debu no escribe secretos en logs ni los pasa por la línea de comandos.
 - **Reiniciar:** toma el perfil y los puertos de la instancia más reciente (de su línea de comandos si la inició otro), detiene todas e inicia una sola.
 
 Debu no usa dependencias externas: solo Swift, SwiftUI y las APIs de macOS.
@@ -106,6 +112,8 @@ Debu no usa dependencias externas: solo Swift, SwiftUI y las APIs de macOS.
 - No ve procesos dentro de máquinas virtuales (por ejemplo, proyectos .NET Framework en Windows) ni procesos de otros usuarios o iniciados con `sudo`.
 - Al reiniciar una instancia que iniciaste desde la terminal o el depurador, la nueva queda a cargo de Debu: se pierde esa terminal o sesión de depuración.
 - Si una instancia se inició con `dotnet watch`, al reiniciarla vuelve con `dotnet run`, sin recarga automática.
+- Los destinos y el editor de secretos no sirven para Blazor WebAssembly: el código del navegador lee `wwwroot/appsettings.json` y no ve los user-secrets.
+- Al guardar `secrets.json` se pierden los comentarios y el orden de las claves (queda la copia `.bak`).
 - Inicia sin depurador. Para depurar, adjuntate desde VS Code con *Attach to Process*.
 
 ## Desarrollo
@@ -116,9 +124,10 @@ Abrí `Debu.xcodeproj` en Xcode y ejecutá con **Product > Run** (⌘R).
 Debu/
 ├── DebuApp.swift, AppDelegate.swift   Punto de entrada, ventana, barra de menú y salida
 ├── AppState.swift                      Estado observable: procesos, proyectos, acciones
-├── Models/                             RunningProcess, DotnetProject, AppLaunch
+├── AppState+Secrets.swift              User-secrets y destinos de API
+├── Models/                             RunningProcess, DotnetProject, AppLaunch, ApiDestination
 ├── Services/                           lsof/ps, detención por árbol, inicio, descubrimiento, FSEvents
-└── Views/                              Ventana, panel de proyecto, barra de menú, logs, ajustes
+└── Views/                              Ventana, panel de proyecto, barra de menú, logs, ajustes, editores de secretos y destinos
 design/
 ├── generate-icons.swift                Genera el ícono de la app y el de la barra de menú
 └── alternativa-D/                      Ícono alternativo "D", guardado y sin usar

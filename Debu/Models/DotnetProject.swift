@@ -16,12 +16,14 @@ nonisolated struct DotnetProject: Identifiable, Hashable, Sendable {
     let directory: String
     /// Perfiles en el mismo orden que el archivo: `dotnet run` usa el primero por defecto.
     let profiles: [LaunchProfile]
-    /// Tiene `<UserSecretsId>` en el `.csproj` (se usa en la fase 4).
-    let hasUserSecrets: Bool
+    /// Valor de `<UserSecretsId>` del `.csproj`; `nil` si el proyecto no usa user-secrets.
+    let userSecretsId: String?
     /// Ícono propio del proyecto (favicon en wwwroot), si tiene. Si no, se muestra un monograma.
     var iconPath: String? = nil
 
     var id: String { csprojPath }
+
+    var hasUserSecrets: Bool { userSecretsId != nil }
 
     /// Iniciales para el monograma: "Ubicuo.API" → "UA", "TestApi" → "TA", "Plataforma.Web" → "PW".
     var monogram: String {
